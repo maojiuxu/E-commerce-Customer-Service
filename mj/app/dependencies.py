@@ -10,6 +10,19 @@ from mj.infrastructure.db import get_async_session
 
 AsyncSessionDep = Annotated[AsyncSession, Depends(get_async_session)]
 
+def required_staff_role(authorization: Annotated[str | None, Header()] = None) -> CurrentUser:
+    return authorized_user(authorization, "staff")
+
+
+StaffRoleDep = Annotated[CurrentUser, Depends(required_staff_role)]
+
+
+def required_admin_role(authorization: Annotated[str | None, Header()] = None) -> CurrentUser:
+    return authorized_user(authorization, "admin")
+
+
+AdminRoleDep = Annotated[CurrentUser, Depends(required_admin_role)]
+
 def get_chat_service(session: AsyncSessionDep) -> ChatService:
     return ChatService(session)
 
