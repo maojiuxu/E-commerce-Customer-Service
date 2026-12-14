@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.cors import CORSMiddleware
 
-from mj.app.routers import hello, chat
+from mj.app.routers import hello, chat, admin
 from mj.common.settings import get_settings
 
 # 构建FastAPI的实例app
@@ -34,4 +34,6 @@ app.include_router(hello.router)
 
 # 注册chat路由      将chat文档中的router路由挂载到FastAPI实例上
 app.include_router(chat.router)
+
+app.include_router(admin.router)
 
