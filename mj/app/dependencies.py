@@ -3,10 +3,10 @@ from typing import Annotated
 from fastapi import Depends, Header
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.schemas import CurrentUser
-from app.services.auth import authorized_user
-from app.services.chat import ChatService
-from infrastructure.db import get_async_session
+from mj.app.schemas import CurrentUser
+from mj.app.services.auth import authorized_user
+from mj.app.services.chat import ChatService
+from mj.infrastructure.db import get_async_session
 
 AsyncSessionDep = Annotated[AsyncSession, Depends(get_async_session)]
 

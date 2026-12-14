@@ -6,8 +6,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.cors import CORSMiddleware
 
-from app.routers import hello, chat
-from common.settings import get_settings
+from mj.app.routers import hello, chat
+from mj.common.settings import get_settings
 
 # 构建FastAPI的实例app
 app = FastAPI()

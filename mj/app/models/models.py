@@ -5,8 +5,8 @@ from sqlalchemy import Index, text, String, DateTime, ForeignKey, Integer
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from app.models.enums import ConversationMode, TurnStatus
-from common.utils import get_uid, get_utcnow
+from mj.app.models.enums import ConversationMode, TurnStatus
+from mj.common.utils import get_uid, get_utcnow
 
 
 # 定义基类
