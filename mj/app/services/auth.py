@@ -50,6 +50,17 @@ def decode_access_token(access_token: str) -> CurrentUser:
     return CurrentUser.model_validate(payload)
 
 
+def encode_access_token(user_id: str) -> str:
+    """
+    生成身份信息
+    """
+    settings = get_settings()
+    # 载荷部分
+    current_user = CurrentUser(user_id=user_id)
+    # 生成token
+    access_token = jwt.encode(current_user.model_dump(), key=settings.jwt_secret, algorithm=settings.jwt_algorithm)
+    return access_token
+
 
 
 

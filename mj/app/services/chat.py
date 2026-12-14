@@ -5,15 +5,16 @@
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select,func
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from mj.app.models.enums import ConversationMode, TurnStatus
+from mj.app.models.enums import ConversationMode, TurnStatus, MessageRole
 from mj.app.models.models import Message, Conversation, ConversationTurn
 from mj.app.schemas import ChatMessageRequest
+from mj.app.services.admin import AdminService
 from mj.app.services.realtime import RealtimeService
 from mj.common.settings import get_settings
-from mj.common.utils import get_utcnow
+from mj.common.utils import get_utcnow, get_uid
 
 
 class ChatService:
@@ -22,6 +23,7 @@ class ChatService:
         self._session = session
         self._settings = get_settings()
         self.realtime_service = RealtimeService(session)
+        self.admin_service = AdminService(session)
 
 
     async def get_chat_history(self, user_id: str) -> dict[str, Any]:
@@ -163,6 +165,211 @@ class ChatService:
 
         return turn
 
+    async def claim_turn_build_payload(self)->tuple[ConversationTurn,dict[str,Any],str] | None:
+        """
+        职责：领取轮次,并且构建二阶段的载荷数据
+        :return: 1、 领取到的轮次，2.构建二阶段调用ai-service需要的载荷数据 3. 返回user_id
+        """
 
 
+        # 1、 领取轮次
+        stmt = select(ConversationTurn).where(
+            ConversationTurn.status == TurnStatus.COLLECTING,
+            ConversationTurn.collect_until <= get_utcnow()
+        ).order_by(ConversationTurn.created_at)
 
+        # 1.1、 执行sql
+        claimed_turn = await self._session.scalar(stmt)
+
+        if claimed_turn is None:
+            return None
+
+        # 查询会话
+        conversation = await self._session.scalar(
+            select(Conversation).where(
+                Conversation.id == claimed_turn.conversation_id
+            )
+        )
+
+        # 2、 修改轮次的信息（轮次状态修改为Running）
+        claimed_turn.status = TurnStatus.RUNNING
+        claimed_turn.attempts += 1
+        claimed_turn.snapshot_message_id = await self._get_latest_user_message_id(str(conversation.id))  # 作用1：为当前轮次固定消息充当边界条件 作用2：充当插话校验的条件
+
+        # 3、 固定轮次的消息和历史消息（载荷数据）
+        payload = await self._build_request_payload(claimed_turn, str(conversation.id))
+
+        # 4、 提交
+        await self._session.commit()
+
+        # 5、 返回
+        return claimed_turn, payload, str(conversation.user_id)
+
+    async def _get_latest_user_message_id(self, conversation_id: str) -> int:
+        """
+        作用： 返回当前轮次对应会话下最新用户角色的消息ID
+        """
+        stmt = select(func.max(Message.id)).where(
+            Message.conversation_id == conversation_id,
+            Message.role == MessageRole.USER
+        )
+
+        return await self._session.scalar(stmt)
+
+    async def _build_request_payload(self, claimed_turn: ConversationTurn, conversation_id: str) -> dict[str,Any]:
+        """
+        作用：构建用于发送给AI的数据，共三部分：
+        {
+            "conversation_id": conversation_id,
+             "current_messages":[],
+             "history_messages":[]
+        }
+        """
+        # 1、构建当前轮次的消息
+        # -定义当前轮消息上限的SQL语句
+        stmt = select(func.max(Message.id)).where(
+            Message.conversation_id == conversation_id,
+            Message.role != MessageRole.USER,
+            Message.id < claimed_turn.snapshot_message_id
+        )
+
+        # -执行当前轮次上限SQL
+        no_user_latest_message_id = await self._session.scalar(stmt) or 0
+
+        # -定义当前轮次消息的SQL语句
+        current_turn_messages_stmt = select(Message).where(
+            Message.conversation_id == conversation_id,
+            Message.id > no_user_latest_message_id,
+            Message.id <= claimed_turn.snapshot_message_id
+        ).order_by(Message.id)
+
+        # -执行当前轮次消息的SQL语句
+        current_turn_messages = (await self._session.scalars(current_turn_messages_stmt)).all()
+
+        # 2、构建辅助当前任务推理的历史对话消息
+        # -查询历史消息的SQL语句
+        history_messages_stmt = select(Message).where(
+            Message.conversation_id == conversation_id,
+            Message.id < current_turn_messages[0].id
+        ).order_by(Message.id.desc()).limit(30) # 取最近的三十条消息（包含所有类型的消息：AI、Staff、Human）
+
+        # -执行历史消息的SQL语句
+        history_messages = reversed((await self._session.scalars(history_messages_stmt)).all())
+
+        # 返回整理后的载荷数据
+        return {
+            "conversation_id": conversation_id,
+            "current_messages": [
+                {
+                    "type": current_turn_message.message_type,
+                    "content": current_turn_message.content
+                }
+                for current_turn_message in current_turn_messages
+            ],
+            "history_messages": [
+                {
+                    "type": history_message.message_type,
+                    "role": history_message.role,
+                    "content": history_message.content
+                }
+                for history_message in history_messages
+            ]
+        }
+
+    async def finish_turn(self,
+                          claimed_turn: Conversation,
+                          ai_result: dict[str,Any] | None,
+                          error: Exception | None):
+        """
+        结算轮次
+        判断用户是否插话
+        判断是否需要重试、转人工兜底、正常落库
+        """
+        # 查询会话
+        conversation = await self._session.scalar(
+            select(Conversation).where(
+                Conversation.id == claimed_turn.conversation_id
+            )
+        )
+
+        # 2、 校验插话
+        if claimed_turn.snapshot_message_id != await self._get_latest_user_message_id(claimed_turn.conversation_id):
+            # a) 修改轮次状态为已作废
+            claimed_turn.status = TurnStatus.SUPERSEDED
+
+            # b) 提交
+            await self._session.commit()
+
+            # c) 退出
+            return
+
+        # 3、判断是否出现异常
+        if error is not None:
+            if claimed_turn.attempts >= get_settings().ai_worker_max_attempts:
+                # 转人工兜底
+                # a) 初始化工单表记录
+                self.admin_service.create_handoff(conversation, summary="AI 服务多次调用异常，系统自动降级转接人工客服")
+
+                # b) 修改会话的模式
+                conversation.mode = ConversationMode.QUEUED
+
+                # c) 保存消息&&实时事件
+                self._save_ai_reply({"text": "当前智能助手正忙，已自动为您转接人工客服处理，请稍候"}, conversation)
+            else:
+                # 继续重试
+                # a) 退状态
+                claimed_turn.status = TurnStatus.COLLECTING
+
+                # b) 顺延轮次重试时间
+                claimed_turn.collect_until = get_utcnow() + timedelta(seconds=get_settings().ai_worker_retry_delay_seconds)
+
+            # 提交
+            await self._session.commit()
+
+            # 退出
+            return
+
+        # 4、正常落库
+        # 4.1 从ai_result获取回复类型（AI返回的为固定格式）
+        reply_type = ai_result['reply_type']
+
+        # 4.2 回复类型是转人工
+        if reply_type == "REQUEST_HANDOFF":
+            # a) 初始化工单表记录
+            self.admin_service.create_handoff(conversation, summary=ai_result['summary'])
+
+            # b) 修改会话的模式
+            conversation.mode = ConversationMode.QUEUED
+
+        # 4.3 回复类型不管是转人工还是非转人工
+        self._save_ai_reply(ai_result, conversation)
+
+        await self._session.commit()
+
+    def _save_ai_reply(self,
+                       ai_result: dict[str, Any],
+                       conversation: Conversation):
+        """
+        职责： 分别像消息表以及事实事件表中插入记录
+        1. 如果不是转接人工，只需要推送给用户端即可，让用户端可以看到AI 推理后结果
+        2. 如果是转接人工，即需要通知用后端（让用户端看到转接提示），还需要通知客服端（让客服的前端 调用刷新工单列表的接口，让客服能够看到哪个用户创建了哪个工单）
+        """
+        # a) 保存ai_result到messages表
+        message = Message(
+            message_id=get_uid("msg"),
+            conversation_id=conversation.id,
+            role=MessageRole.AI,
+            message_type="text",
+            content=ai_result
+        )
+
+        self._session.add(message)
+
+        # b) 更新会话的时间
+        conversation.last_active_at = get_utcnow()
+
+        # c) 保存实时推送事件到realtime_events
+        self.realtime_service.add_event(message,
+                                        conversation,
+                                        notify_user=True,
+                                        notify_staff=conversation.mode == ConversationMode.QUEUED)

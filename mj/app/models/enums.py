@@ -28,3 +28,8 @@ class TurnStatus(StrEnum):
     COMPLETED = "COMPLETED"
     SUPERSEDED = "SUPERSEDED"
     FAILED = "FAILED"
+
+class HandoffStatus(StrEnum):
+    WAITING = "WAITING"
+    ACTIVE = "ACTIVE"
+    RESOLVED = "RESOLVED"
