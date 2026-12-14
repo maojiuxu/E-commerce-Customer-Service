@@ -8,12 +8,12 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.enums import ConversationMode, TurnStatus
-from app.models.models import Message, Conversation, ConversationTurn
-from app.schemas import ChatMessageRequest
-from app.services.realtime import RealtimeService
-from common.settings import get_settings
-from common.utils import get_utcnow
+from mj.app.models.enums import ConversationMode, TurnStatus
+from mj.app.models.models import Message, Conversation, ConversationTurn
+from mj.app.schemas import ChatMessageRequest
+from mj.app.services.realtime import RealtimeService
+from mj.common.settings import get_settings
+from mj.common.utils import get_utcnow
 
 
 class ChatService:

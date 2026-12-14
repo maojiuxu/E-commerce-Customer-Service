@@ -1,8 +1,8 @@
 import jwt
 from fastapi import HTTPException, status
 
-from app.schemas import CurrentUser
-from common.settings import get_settings
+from mj.app.schemas import CurrentUser
+from mj.common.settings import get_settings
 
 
 def authorized_user(

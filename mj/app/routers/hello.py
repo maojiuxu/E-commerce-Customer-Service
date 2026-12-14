@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 from sqlalchemy import text
 
-from infrastructure.db import session_factory
+from mj.infrastructure.db import session_factory
 
 router = APIRouter(tags=["测试使用hello代码"])
 

@@ -2,8 +2,8 @@ from typing import Any
 
 from fastapi import APIRouter, status
 
-from app.dependencies import ChatServiceDep, UserRoleDep
-from app.schemas import ChatMessageRequest
+from mj.app.dependencies import ChatServiceDep, UserRoleDep
+from mj.app.schemas import ChatMessageRequest
 
 router = APIRouter(prefix="/api/v1", tags=["对话聊天、加载历史对话路由"])
 
