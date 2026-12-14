@@ -20,3 +20,8 @@ class ChatMessageRequest(BaseModel):
     message_id: str     # 业务去重要用的消息ID，前端发送过来的
     type: str           # 消息的类型： text or object
     content: dict[str, Any]   # 消息的内容 字典（字典的值可以是任意类型，不固定）
+
+class ReplyMessageRequest(BaseModel):
+    text: str
+
+

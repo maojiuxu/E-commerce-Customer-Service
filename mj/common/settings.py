@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     ai_worker_max_attempts: int = Field(3, description="当前轮次重试AI Service调用次数")
     ai_worker_retry_delay_seconds: int = Field(2, description="重试延时")
 
+    redis_host: str = Field("192.168.99.100", description="redis服务地址")
+    redis_port: int = Field(6379, description="redis端口")
+
     model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
 
 @lru_cache

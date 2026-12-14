@@ -6,11 +6,12 @@
 from typing import Any
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from mj.app.models.enums import HandoffStatus, ConversationMode, MessageRole
 from mj.app.models.models import Handoff, Conversation, Message
+from mj.app.schemas import ReplyMessageRequest
 from mj.app.services.realtime import RealtimeService
 from mj.common.utils import get_uid, get_utcnow
 
@@ -52,7 +53,7 @@ class AdminService:
             Message.conversation_id == Conversation.id
         ).where(
             Handoff.id == handoff_id
-        ))
+        )).order_by(Message.created_at)
 
         messages = (await self._session.scalars(stmt)).all()
 
@@ -80,7 +81,7 @@ class AdminService:
         conversation.mode = ConversationMode.HUMAN
 
         # 4、保存回复
-        self._save_human_repaly(conversation, reply_content=f"人工客服{staff_id}已接入")
+        self._save_human_reply(conversation, reply_content=f"人工客服{staff_id}已接入")
 
 
         # 5、提交（落盘）
@@ -100,7 +101,7 @@ class AdminService:
         # 返回
         return handoff, conversation
 
-    def _save_human_repaly(self, conversation: Conversation, *, reply_content: str):
+    def _save_human_reply(self, conversation: Conversation, *, reply_content: str):
         """
         作用：
             保存客服接入工单的指引语句、回复客服回复内容、结束工单的消息到messages表
@@ -122,3 +123,55 @@ class AdminService:
         conversation.last_active_at = get_utcnow()
 
         self._realtime_service.add_event(message, conversation, notify_user=True)
+
+    async def reply_messages(self, handoff_id: str, payload: ReplyMessageRequest):
+        """
+        作用： 客服回复用户
+        这里只需要将数据保存到数据库即可，后面的事情由worker来做
+        """
+        # 1、查询会话
+        _, conversation = self._get_handoff_and_conversation(handoff_id)
+
+        # 2、保存
+        self._save_human_reply(conversation, reply_content=payload.text)
+
+        # 3、提交
+        await self._session.commit()
+
+    async def resolve_reply(self, handoff_id: str):
+        """
+        作用： 客服结束对话
+        1、 修改工单状态
+        2、 修改会话模式
+        3、 保存消息和实时事件（用户、结束语）
+        """
+        # 1. 查询工单以及会话
+        handoff, conversation = await  self._get_handoff_and_conversation(handoff_id)
+
+        # 2. 修改
+        # a) 修改工单状态
+        handoff.status = HandoffStatus.RESOLVED
+        # b) 修改会话模式(切回AI)
+        conversation.mode = ConversationMode.AI
+
+        # 3. 保存
+        self._save_human_reply(conversation, reply_content="人工客服已结束服务，后续将由 AI 客服继续为您服务")
+
+        # 4. 提交
+        await self._session.commit()
+
+    async def get_metrics(self) -> dict[str, Any]:
+        """
+        作用： 查询四类指标总数
+        """
+
+        return {
+            "conversations": await self._get_count(Conversation.id),
+            "handoffs": await self._get_count(Handoff.id),
+            "queued": await  self._get_count(Conversation.id, Conversation.mode == ConversationMode.QUEUED),
+            "human": await self._get_count(Conversation.id, Conversation.mode == ConversationMode.HUMAN)
+        }
+
+    async def _get_count(self, col: Any, *condition_expr: Any) -> int:
+        return await self._session.scalar(select(func.count(col)).where(*condition_expr))
+
