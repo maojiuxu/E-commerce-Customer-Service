@@ -25,7 +25,11 @@ session_factory = async_sessionmaker(engine, expire_on_commit=False)
 # 3、从session工厂中获取session
 async def get_async_session() -> AsyncGenerator[AsyncSession]:
     async with session_factory() as session:
-        yield session
+        try:
+            yield session # 此处的session用于执行业务逻辑
+        except Exception as exc:
+            logger.error(f"业务放出现了异常原因:{exc}")
+            await session.rollback()
 
 
 
