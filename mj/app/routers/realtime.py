@@ -6,13 +6,16 @@
 2、该请求，只有前端的用户端、和管理员端的客服会调用(管理员角色是不会调用)
 3、请求发送时机很早，在各自角色的页面一加载的时候，触发
 """
-import asyncio
+import asyncio, logging
 from typing import Any
 
-from fastapi import APIRouter, WebSocket
+from fastapi import APIRouter, WebSocket, status
 
 from mj.app.services.auth import decode_access_token
 from mj.infrastructure.redis_client import redis_client
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1", tags=["实时事件路由，充当Redis的订阅者"])
 
@@ -24,13 +27,20 @@ async def realtime_endpoint(ws: WebSocket):
     # 1. 和客户端建立好通道连接
     await ws.accept()
 
-    # 2. 从通道中获取用户信息(user/staff)：{"type":"","token":"jwt的值"}
-    user_info: dict[str, Any] = await ws.receive_json()
+    try:
+        # 2. 从通道中获取用户信息(user/staff)：{"type":"","token":"jwt的值"}
+        user_info: dict[str, Any] = await ws.receive_json()
 
-    # 3. 获取令牌
-    access_token = user_info['token']
+        # 3. 获取令牌
+        access_token = user_info['token']
 
-    current_user = decode_access_token(access_token)
+        current_user = decode_access_token(access_token)
+    except Exception as exc:
+        logger.exception(f"获取用户信息失败,原因%s", str(exc))
+        # 关闭通道
+        await ws.close(code=status.WS_1008_POLICY_VIOLATION, reason="获取用户信息失败")
+        # 退出
+        return
 
     # 4. 确定用户通道：用户id(用户角色：user_001 user_002 客服角色：staff)
     target_channel = current_user.user_id if current_user.role == "user" else "staff"
