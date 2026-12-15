@@ -44,11 +44,12 @@ class RealtimeService:
         for channel in target_channels:
             self._session.add(RealtimeEvent(target=channel, data=channel_data))
 
-    async def claim_event(self) -> RealtimeEvent:
+    async def claim_event(self) -> RealtimeEvent | None:
         """
         作用：查询未发布的事件
         """
         stmt = select(RealtimeEvent).where(RealtimeEvent.published_at.is_(None)).order_by(RealtimeEvent.created_at)
+
         return await self._session.scalar(stmt)
 
     async def mark_event(self, event: RealtimeEvent):

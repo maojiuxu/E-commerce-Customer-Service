@@ -1,6 +1,7 @@
 """
 创建和管理FastApi实例对象
 """
+import asyncio
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -8,9 +9,24 @@ from starlette.middleware.cors import CORSMiddleware
 
 from mj.app.routers import hello, chat, admin, realtime
 from mj.common.settings import get_settings
+from mj.workers.ai import AIWorker
+from mj.workers.realtime import RealtimeWorker
+
+
+async def lifespan(_: FastAPI):
+    # yield之前: web应用启动之后
+    # print("资源初始化当作")
+
+    # 启动两个Worker
+    asyncio.create_task(AIWorker().start()) # 正常启动
+    asyncio.create_task(RealtimeWorker().start()) # 报错：target_channel = event.target
+
+    yield # 必须要，让fastapi处理路由请求
+
+    # print("资源释放动作")  # yield之后: web应用关闭之前执行
 
 # 构建FastAPI的实例app
-app = FastAPI()
+app = FastAPI(lifespan=lifespan)
 
 # origins = [
 #     "http://localhost.tiangolo.com",

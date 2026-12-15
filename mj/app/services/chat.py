@@ -55,7 +55,7 @@ class ChatService:
         return {
             "conversation_id": current_conversation.id,
             "conversation_mode": current_conversation.mode,
-            "content": [
+            "messages": [
                 {
                     "conversation_id": message.conversation_id,
                     "role": message.role,
@@ -126,15 +126,28 @@ class ChatService:
 
         # 如果会话不存在则创建会话
         if conversation:
+            # timeout = timedelta(minutes=self._settings.conversation_idle_timeout_minutes)
+            # # 判断当前会话的模式是否为过期的AI模式
+            # if get_utcnow() - conversation.last_active_at >= timeout and conversation.mode == ConversationMode.AI:
+            #     conversation.mode = ConversationMode.CLOSED
+            # # 会话模式不是AI或者是AI（而是QUEUED或者HUMAN）模式但是当前仍然没有过期，有效，所以可以直接返回数据
+            # else:
+            #     return conversation
+            # ---------------
             timeout = timedelta(minutes=self._settings.conversation_idle_timeout_minutes)
-            # 判断当前会话的模式是否为过期的AI模式
-            if get_utcnow() - conversation.last_active_at >= timeout and conversation.mode == ConversationMode.AI:
+            # 2.1) 会话模式AI 且当前会话已经过期了
+            if conversation.mode == ConversationMode.AI and get_utcnow() - conversation.last_active_at >= timeout:
+                # a) 将该会话修改为关闭模式
                 conversation.mode = ConversationMode.CLOSED
-            # 会话模式不是AI或者是AI（而是QUEUED或者HUMAN）模式但是当前仍然没有过期，有效，所以可以直接返回数据
+            # 2.2) 会话模式不是AI （而是QUEUED或者HUMAN）或者是AI 模式但是当前仍然没有过期，有效
             else:
                 return conversation
         # 创建一个新的有效会话
-        conversation = Conversation(user_id=user_id)
+        conversation = Conversation(id=get_uid("conv"), user_id=user_id, mode=ConversationMode.AI)
+
+        # 3. 加入
+        self._session.add(conversation)
+
         return conversation
 
     async def _create_turn(self, conversation: Conversation) -> ConversationTurn:
@@ -227,6 +240,7 @@ class ChatService:
         """
         # 1、构建当前轮次的消息
         # -定义当前轮消息上限的SQL语句
+        # 此处查询的是非用户的最新消息消息（可能是AI、或者staff，代表上一次的轮次结束，所以是可以直接将SUPERSEDED状态的消息包含在内的）
         stmt = select(func.max(Message.id)).where(
             Message.conversation_id == conversation_id,
             Message.role != MessageRole.USER,
@@ -306,6 +320,8 @@ class ChatService:
         # 3、判断是否出现异常
         if error is not None:
             if claimed_turn.attempts >= get_settings().ai_worker_max_attempts:
+                # a) 修改轮次状态为失败
+                claimed_turn.status = TurnStatus.FAILED
                 # 转人工兜底
                 # a) 初始化工单表记录
                 self.admin_service.create_handoff(conversation, summary="AI 服务多次调用异常，系统自动降级转接人工客服")
@@ -330,6 +346,8 @@ class ChatService:
             return
 
         # 4、正常落库
+        # a) 修改轮次状态为已完成
+        claimed_turn.status = TurnStatus.COMPLETED
         # 4.1 从ai_result获取回复类型（AI返回的为固定格式）
         reply_type = ai_result['reply_type']
 

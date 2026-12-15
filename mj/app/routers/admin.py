@@ -27,7 +27,7 @@ async def get_handoff_message_endpoint(
 ):
     return await admin_service.get_handoff_messages(handoff_id)
 
-@router.post("handoffs/{handoff_id}/accept", description="接受工单", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/handoffs/{handoff_id}/accept", description="接受工单", status_code=status.HTTP_204_NO_CONTENT)
 async def accept_handoff_endpoint(
         handoff_id: str,
         staff_role: StaffRoleDep,

@@ -69,7 +69,7 @@ class AdminService:
         3、给用户端发送实时事件，让用户端能够看到客服接入的时刻
         """
         # 1、 查询工单、会话对象
-        handoff, conversation = self._get_handoff_and_conversation(handoff_id)
+        handoff, conversation = await self._get_handoff_and_conversation(handoff_id)
 
         # 2、 判断是否被别的客服接入
         if handoff.status == HandoffStatus.ACTIVE:
@@ -93,7 +93,7 @@ class AdminService:
         """
 
         # 1、工单对象
-        handoff = await self._session.scalar(select(Handoff).where(Handoff.id==handoff_id))
+        handoff = await self._session.scalar(select(Handoff).where( Handoff.id == handoff_id ))
 
         # 2、会话对象
         conversation = await self._session.scalar(select(Conversation).where(Conversation.id == handoff.conversation_id))
@@ -130,7 +130,7 @@ class AdminService:
         这里只需要将数据保存到数据库即可，后面的事情由worker来做
         """
         # 1、查询会话
-        _, conversation = self._get_handoff_and_conversation(handoff_id)
+        _, conversation = await self._get_handoff_and_conversation(handoff_id)
 
         # 2、保存
         self._save_human_reply(conversation, reply_content=payload.text)

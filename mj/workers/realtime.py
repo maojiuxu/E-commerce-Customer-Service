@@ -9,6 +9,7 @@ import logging
 
 from redis import RedisError
 
+from mj.app.models.models import RealtimeEvent
 from mj.app.services.realtime import RealtimeService
 from mj.common.event_loop import run_async
 from mj.infrastructure.db import session_factory
@@ -39,6 +40,9 @@ class RealtimeWorker:
 
             # 2、 获取实时事件
             event = await realtime_service.claim_event()
+
+            if event is None:
+                return False
 
             # 3、 发布
             target_channel = event.target

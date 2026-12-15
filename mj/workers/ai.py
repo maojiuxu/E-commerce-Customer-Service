@@ -64,7 +64,7 @@ class AIWorker:
 
         headers = {
             "Authorization": f"Bearer {access_token}",
-            "X-Internal-Service-Token": get_settings.internal_service_token,
+            "X-Internal-Service-Token": get_settings().internal_service_token,
         }
         timeout = httpx.Timeout(get_settings().ai_timeout_seconds, connect=3)
 

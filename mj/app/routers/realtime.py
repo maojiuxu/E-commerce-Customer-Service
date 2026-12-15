@@ -68,11 +68,11 @@ async def realtime_endpoint(ws: WebSocket):
                 await ws.receive_text()
 
         # 并发启动两个协程任务，并且返回两个协程任务对象列表
-        tasks = [asyncio.create_task(forward_event),
-                 asyncio.create_task(disconnected)]
+        tasks = [asyncio.create_task(forward_event()),
+                 asyncio.create_task(disconnected())]
 
         # 监视两个协程任务（只要发现任意一个协程任务做完或者出现了异常）
-        done, pending = await asyncio.wait(*tasks, return_when=asyncio.FIRST_COMPLETED)
+        done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
 
         for pd in pending:  # 支持多个传入的携程任务
             pd.cancel()  # 取消： 只是发送了一个要取消这个协程任务的信号 CancelError
