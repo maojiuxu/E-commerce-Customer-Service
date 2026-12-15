@@ -93,10 +93,10 @@ class AdminService:
         """
 
         # 1、工单对象
-        handoff = await self._session.scalar(select(Handoff).where( Handoff.id == handoff_id ))
+        handoff = await self._session.scalar(select(Handoff).where( Handoff.id == handoff_id ).with_for_update())
 
         # 2、会话对象
-        conversation = await self._session.scalar(select(Conversation).where(Conversation.id == handoff.conversation_id))
+        conversation = await self._session.scalar(select(Conversation).where(Conversation.id == handoff.conversation_id).with_for_update())
 
         # 返回
         return handoff, conversation

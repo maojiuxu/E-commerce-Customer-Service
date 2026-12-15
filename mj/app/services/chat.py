@@ -119,7 +119,7 @@ class ChatService:
         stmt = select(Conversation).where(
             Conversation.user_id == user_id,
             Conversation.mode != ConversationMode.CLOSED
-        )
+        ).with_for_update()
 
         # 执行sql
         conversation = await self._session.scalar(stmt)
@@ -201,7 +201,7 @@ class ChatService:
         conversation = await self._session.scalar(
             select(Conversation).where(
                 Conversation.id == claimed_turn.conversation_id
-            )
+            ).with_for_update()
         )
 
         # 2、 修改轮次的信息（轮次状态修改为Running）
@@ -303,7 +303,7 @@ class ChatService:
         conversation = await self._session.scalar(
             select(Conversation).where(
                 Conversation.id == claimed_turn.conversation_id
-            )
+            ).with_for_update()
         )
 
         # 2、 校验插话
