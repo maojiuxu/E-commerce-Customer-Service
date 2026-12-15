@@ -45,7 +45,6 @@ async def realtime_endpoint(ws: WebSocket):
     # 4. 确定用户通道：用户id(用户角色：user_001 user_002 客服角色：staff)
     target_channel = current_user.user_id if current_user.role == "user" else "staff"
 
-    print(f"目标通道:{target_channel}")
 
     # 5. 给通道推送在线的数据(控制图标)
     await ws.send_json({"event_type": "connected"})
