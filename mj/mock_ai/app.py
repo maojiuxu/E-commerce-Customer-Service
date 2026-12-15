@@ -8,7 +8,8 @@ app = FastAPI(title="Mock AI Service (v2.0)")
 
 @app.post("/internal/v1/agent/runs")
 async def start_run(request: dict[str, Any]) -> dict[str, Any]:
-    text = str(request["current_messages"][-1]["content"].get("text"))
+    print(f"载荷部分数据：{request}")
+    text = str(request["current_messages"][-1]["content"].get("text"))  # 用户最新输出的内容
 
     if "我要转人工" in text:
         return {
