@@ -93,5 +93,9 @@ desktop.ini
 data/
 uploads/
 
+# Service-local test directories (relative to E-commerce_Associate)
+/ai-service/mj/test/
+/customer-service/mj/test/
 
-/mj/test/
+/customer-service/.git
+/customer-service/.gitignore
