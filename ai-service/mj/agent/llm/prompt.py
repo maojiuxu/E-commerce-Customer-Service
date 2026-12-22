@@ -20,4 +20,5 @@ def get_system_prompt() -> str:
         f"{BASE_PROMPT}\n\n"
         f"【可用领域技能】 \n{SKILL_CATALOG.get_skill_index()}"
         "处理商品、订单、物流、售后或规则问题时，请调用 load_skill 加载对应技能。"
+        "若问题涉及多个领域，一次只处理一个技能，完成后必须调用 load_skill 切换补查，不得漏答。"
     )

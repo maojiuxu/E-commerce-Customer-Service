@@ -24,5 +24,6 @@ def create_ai_agent():
             ModelFallbackMiddleware(get_fallback_llm_model_client()) # 使用中间件来创建备用模型
         ],
         context_schema=RequestContext,
-        state_schema=AgentRunState
+        state_schema=AgentRunState,
+        response_format=AgentOutput   # 客户端ChatDeepSeek
     )
