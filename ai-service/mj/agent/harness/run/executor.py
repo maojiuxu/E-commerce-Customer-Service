@@ -94,7 +94,7 @@ class AgentExecutor:
             # 1.1、构建消息上下文
             standard_message: list[BaseMessage] = build_message_context(payload)
             # 1.2、构建请求上下文
-            context = RequestContext(access_token=access_token)
+            context = RequestContext(access_token=access_token, trace_id=agent_trace.id)
 
             # 2、核心推理逻辑（调用LLM\调用工具循环）
             state_result: dict[str, Any] = self._agent.ainvoke(

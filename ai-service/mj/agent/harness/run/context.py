@@ -10,6 +10,7 @@ from mj.common.settings import get_settings
 @dataclass(slots=True, frozen=True)
 class RequestContext:
     access_token: str
+    trace_id: str
 
 def build_message_context(payload) -> list[BaseMessage]:
     """
