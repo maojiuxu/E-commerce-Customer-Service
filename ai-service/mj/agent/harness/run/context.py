@@ -1,7 +1,8 @@
 import json
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, NotRequired
 
+from langchain.agents import AgentState
 from langchain_core.messages import BaseMessage, HumanMessage, AIMessage
 
 from mj.common.settings import get_settings
@@ -11,6 +12,9 @@ from mj.common.settings import get_settings
 class RequestContext:
     access_token: str
     trace_id: str
+
+class AgentRunState(AgentState):
+    skill_code: NotRequired[str]
 
 def build_message_context(payload) -> list[BaseMessage]:
     """

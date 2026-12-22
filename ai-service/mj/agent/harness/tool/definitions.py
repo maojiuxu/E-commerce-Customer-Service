@@ -4,8 +4,11 @@
 from typing import Annotated
 
 from langchain.tools import tool, ToolRuntime
+from langchain.messages import ToolMessage
+from langgraph.types import Command
 
-from mj.agent.harness.run.context import RequestContext
+from mj.agent.harness.rule.skill import SkillCode, SKILL_CATALOG
+from mj.agent.harness.run.context import RequestContext, AgentRunState
 from mj.agent.harness.tool.executor import tool_executor
 from mj.common.utils import normalize_resource_id
 from mj.infrastructure.client import EcommerceClient
@@ -181,3 +184,37 @@ async def search_knowledge(
     返回匹配的平台规则与政策说明文本。
     """
     return ""
+
+
+async def load_skill(
+        skill_code: Annotated[SkillCode, "与用户当前问题最相关的领域技能编码"],
+        runtime: ToolRuntime[AgentRunState]
+) -> Command:
+    """
+    加载与用户问题对应的客服领域技能
+    用户问题属于某个领域时调用
+    加载后返回该领域技能的处理指引
+    :param skill_code:
+    :param runtime:
+    :return:
+    """
+    # 1、根据领域码获取领域对象
+    skill_definition = SKILL_CATALOG.get_skill_definition(skill_code)
+
+    # 2、获取领域指导
+    skill_guidance = "\n".join(
+        f"{index}. {guidance}" for index, guidance in enumerate(skill_definition.guidance, start=1)
+    )
+
+    return Command(
+        update={
+            "skill_code": skill_code,
+            "messages": [
+                ToolMessage(
+                    content=f"已加载技能 {skill_code}，请遵守以下指引：\n{skill_guidance}",
+                    tool_call_id=runtime.tool_call_id
+                )
+            ]
+        }
+    )
+
