@@ -33,6 +33,7 @@ async def get_async_session() -> AsyncGenerator[AsyncSession, None]:
         except Exception as exc:
             logger.error(f"业务放出现了异常原因:{exc}")
             await session.rollback()
+            raise
 
 
 #  4. 初始化表创建

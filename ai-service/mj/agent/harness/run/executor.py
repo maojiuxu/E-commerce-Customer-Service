@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from mj.agent.harness.run.context import RequestContext, build_message_context
 from mj.agent.harness.validator.errors import AgentValidatedError
+from mj.agent.harness.validator.jev import check_input
 from mj.agent.harness.validator.validator import Validator, build_result
 from mj.agent.llm.output import ReplyType
 from mj.app.models.enums import AgentTraceStatus

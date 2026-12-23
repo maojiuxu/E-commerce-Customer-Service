@@ -16,7 +16,7 @@ class AdminService:
 
     async def get_run(self, trace_id: str) -> dict[str, Any]:
         # 1、根据trace_id查询运行轨迹
-        agent_trace = self._session.get(AgentTrace, trace_id)
+        agent_trace = await self._session.get(AgentTrace, trace_id)
 
         # 2、根据trace_id查询工具运行记录
         stmt = select(AgentToolCall).where(AgentToolCall.trace_id == trace_id).order_by(AgentToolCall.created_at)

@@ -6,7 +6,7 @@ from mj.app.dependencies import AdminInfoRole, AdminServiceDep
 
 router = APIRouter(prefix="/api/v1", tags=["AI Service的管理端路由"])
 
-@router.post("/knowledeg/upload")
+@router.post("/knowledge/upload")
 async def upload_knowledge_endpoint(
         _: AdminInfoRole,
         service: AdminServiceDep,
