@@ -14,7 +14,7 @@ from mj.common.utils import normalize_resource_id
 from mj.infrastructure.client import EcommerceClient
 
 
-@tool
+@tool()
 async def search_products(
         query: Annotated[str, "商品名称、类别、规格或用户描述的购买需求"],
         runtime: ToolRuntime[RequestContext]
@@ -39,7 +39,7 @@ async def search_products(
     )
 
 
-@tool
+@tool()
 async def get_product(
         product_id: Annotated[str, "用户明确提供商品编号或商品搜索结果返回的商品编号，例如 PRODUCT_001"],
         runtime: ToolRuntime[RequestContext]
@@ -67,7 +67,7 @@ async def get_product(
                                             )
 
 
-@tool
+@tool()
 async def list_orders(runtime: ToolRuntime[RequestContext]) -> str:
     """
     查询当前用户的订单列表。
@@ -86,7 +86,7 @@ async def list_orders(runtime: ToolRuntime[RequestContext]) -> str:
 
 
 
-@tool
+@tool()
 async def get_order(
         order_id: Annotated[str, "用户明确提供或已确认的订单编号，例如 ORDER_001"],
         runtime: ToolRuntime[RequestContext]
@@ -117,7 +117,7 @@ async def get_order(
         operator=lambda: ecommerce_client.get_json(f"/orders/{normalized_resource_id}")
     )
 
-@tool
+@tool()
 async def get_logistics(
         order_id: Annotated[str, "用户明确提供或已确认的订单编号，例如 ORDER_001"],
         runtime: ToolRuntime[RequestContext]
@@ -145,7 +145,7 @@ async def get_logistics(
                                                 f"/orders/{normalized_order_id}/logistics"))
 
 
-@tool
+@tool()
 async def list_after_sales(
         runtime: ToolRuntime[RequestContext],
         order_id: Annotated[str | None, "可选的订单编号；提供后只查询该订单的售后记录"] = None
@@ -173,7 +173,7 @@ async def list_after_sales(
                                                                                        query_params=arguments))
 
 
-@tool
+@tool()
 async def search_knowledge(
         query: Annotated[str, "需要查询的平台规则、服务政策或帮助说明"],
         runtime: ToolRuntime[RequestContext]
@@ -185,7 +185,7 @@ async def search_knowledge(
     """
     return ""
 
-
+@tool()
 async def load_skill(
         skill_code: Annotated[SkillCode, "与用户当前问题最相关的领域技能编码"],
         runtime: ToolRuntime[AgentRunState]

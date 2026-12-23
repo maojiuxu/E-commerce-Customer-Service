@@ -46,12 +46,12 @@ class ToolCatalog:
         return self.name_to_category[tool_name]
 
 TOOL_CATALOG = ToolCatalog(
-    tools=[(ToolCategory.BUISINESS, search_products),
-           (ToolCategory.BUISINESS, get_product),
-           (ToolCategory.BUISINESS, list_orders),
-           (ToolCategory.BUISINESS, get_order),
-           (ToolCategory.BUISINESS, get_logistics),
-           (ToolCategory.BUISINESS, list_after_sales),
+    tools=[(ToolCategory.BUSINESS, search_products),
+           (ToolCategory.BUSINESS, get_product),
+           (ToolCategory.BUSINESS, list_orders),
+           (ToolCategory.BUSINESS, get_order),
+           (ToolCategory.BUSINESS, get_logistics),
+           (ToolCategory.BUSINESS, list_after_sales),
            (ToolCategory.KNOWLEDGE, search_knowledge),
            (ToolCategory.GUIDANCE, load_skill)
            ]
