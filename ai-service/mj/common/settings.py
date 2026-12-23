@@ -41,6 +41,7 @@ class Settings(BaseSettings):
         description="备用大模型接口基础地址（OpenAI 兼容模式）",
     )
     llm_fallback_max_retries: int = Field(1, description="备用模型调用失败时的 SDK 内部重试次数")
+    agent_max_attempts: int = Field(2, description="Agent一轮纠错重试的次数")
 
 
     history_message_limit: int = Field(30, description="注入上下文的最大历史消息条数")

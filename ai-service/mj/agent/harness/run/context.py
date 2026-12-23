@@ -73,7 +73,7 @@ def _build_history_messages(history_messages: list[dict[str, Any]]) -> list[dict
 
     messages.reverse()
     # 3. 根据消息角色裁剪(生成器对象)
-    user_message_index = next(index for index, message in enumerate(messages) if message['role'] == "USER")
+    user_message_index = next((index for index, message in enumerate(messages) if message['role'] == "USER"), None)
 
     # 4. 返回历史消息
     return messages[user_message_index:] if user_message_index is not None else messages

@@ -4,7 +4,7 @@ from typing import Any
 
 from fastapi import HTTPException, status
 from langchain_core.callbacks import UsageMetadataCallbackHandler
-from langchain_core.messages import BaseMessage, AIMessage
+from langchain_core.messages import BaseMessage, AIMessage, HumanMessage
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from mj.agent.harness.run.context import RequestContext, build_message_context
@@ -59,7 +59,7 @@ class AgentExecutor:
         # 2、计算（推理）
         start_time = time.perf_counter()
         try:
-            ai_result: dict[str, Any] = self._execute_agent(payload, access_token, agent_trace)
+            ai_result: dict[str, Any] = await self._execute_agent(payload, access_token, agent_trace)
         except Exception as exc:
             # 2.2、推理失败，则完善记录并提交保存：
             logger.exception("Agent运行失败,原因:%s", exc)
@@ -99,25 +99,36 @@ class AgentExecutor:
             # 1.2、构建请求上下文
             context = RequestContext(access_token=access_token, trace_id=agent_trace.id)
 
-            # 2、核心推理逻辑（调用LLM\调用工具循环）
-            state_result: dict[str, Any] = self._agent.ainvoke(
-                {"message": standard_message},
-                context=context,
-                config={"callbacks": [usage_cb]}
-            )
-
-            # 3、更新Agent使用模型的真实名字
-            _update_model_name(agent_trace, state_result['messages'])
-
-            try:
-                await self._validator.validate(
-                    agent_out=state_result['structured_response'],
-                    trace_id=agent_trace.id,
-                    skill_code=state_result.get('skill_code')
+            # 2、核心推理逻辑（调用LLM\调用工具，跑循环）
+            skill_code = None
+            for attempt in range(self._settings.agent_max_attempts):
+                # 2.1、推理开始
+                state_result: dict[str, Any] = self._agent.ainvoke(
+                    {"message": standard_message, "skill_code": skill_code},
+                    context=context,
+                    config={"callbacks": [usage_cb]}
                 )
-            except AgentValidatedError as exc:
-                # 纠错重试
-                pass
+
+                # 3、更新Agent使用模型的真实名字
+                _update_model_name(agent_trace, state_result['messages'])
+
+                try:
+                    return await self._validator.validate(
+                        agent_out=state_result['structured_response'],
+                        trace_id=agent_trace.id,
+                        skill_code=state_result.get('skill_code')
+                    )
+                except AgentValidatedError as exc:
+                    # 纠错重试
+                    if attempt == self._settings.agent_max_attempts - 1:
+                        raise exc
+                    # a) 技能延续(不传，需要重新调用load_skill,多一次llm调用)
+                    skill_code = state_result.get("skill_code")
+                    # b) 消息延续(上一次状态中的消息以及错误原因对应消息)，让LLM纠错重试
+                    standard_messages = [
+                        *state_result['messages'],
+                        HumanMessage(content=f"上一次回复未通过校验：{exc}，请修正后重新回复。")
+                    ]
 
         finally:
             # 4、计算token用量以及更新

@@ -21,4 +21,7 @@ async def start_async_uvicorn():
     await server.serve()
 
 if __name__ == '__main__':
+    import warnings
+    # warnings.filterwarnings("ignore", message="Pydantic serializer warnings", category=UserWarning)
+
     run_async(start_async_uvicorn())

@@ -45,6 +45,7 @@ class ToolCatalog:
         """
         return self.name_to_category[tool_name]
 
+
 TOOL_CATALOG = ToolCatalog(
     tools=[(ToolCategory.BUSINESS, search_products),
            (ToolCategory.BUSINESS, get_product),
@@ -56,4 +57,3 @@ TOOL_CATALOG = ToolCatalog(
            (ToolCategory.GUIDANCE, load_skill)
            ]
 )
-

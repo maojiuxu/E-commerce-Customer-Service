@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from mj.agent.agent import create_ai_agent
-from mj.app.routers import run
+from mj.app.routers import run, admin
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -27,3 +27,4 @@ app.add_middleware(
 )
 
 app.include_router(run.router)
+app.include_router(admin.router)
