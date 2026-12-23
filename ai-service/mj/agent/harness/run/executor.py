@@ -9,7 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from mj.agent.harness.run.context import RequestContext, build_message_context
 from mj.agent.harness.validator.errors import AgentValidatedError
-from mj.agent.harness.validator.validator import Validator
+from mj.agent.harness.validator.validator import Validator, build_result
+from mj.agent.llm.output import ReplyType
 from mj.app.models.enums import AgentTraceStatus
 from mj.app.models.models import AgentTrace
 from mj.app.schemas import AgentRunPayload
@@ -93,9 +94,17 @@ class AgentExecutor:
         usage_cb = UsageMetadataCallbackHandler()
 
         try:
+            need_handoff, skill_code, jev_input_tokens, jev_output_tokens = await check_input(payload.current_messages)
+            if need_handoff:
+                return build_result(
+                    ReplyType.REQUEST_HANDOFF,
+                    text="已收到您的诉求，正在为您转接人工客服优先处理，请稍候。",
+                    summary="用户要求转接人工客服或情绪较为焦急，请人工客服优先介入处理。"
+                )
+
             # 1、构建上下文
             # 1.1、构建消息上下文
-            standard_message: list[BaseMessage] = build_message_context(payload)
+            standard_message: list[BaseMessage] = build_message_context(payload, skill_code)
             # 1.2、构建请求上下文
             context = RequestContext(access_token=access_token, trace_id=agent_trace.id)
 
@@ -103,8 +112,8 @@ class AgentExecutor:
             skill_code = None
             for attempt in range(self._settings.agent_max_attempts):
                 # 2.1、推理开始
-                state_result: dict[str, Any] = self._agent.ainvoke(
-                    {"message": standard_message, "skill_code": skill_code},
+                state_result: dict[str, Any] = await self._agent.ainvoke(
+                    {"messages": standard_message, "skill_code": skill_code},
                     context=context,
                     config={"callbacks": [usage_cb]}
                 )

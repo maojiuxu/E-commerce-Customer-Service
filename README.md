@@ -198,7 +198,7 @@ Invoke-WebRequest -Uri 'http://127.0.0.1:8000/api/v1/chat/messages' -Method Post
 
 从 [环境变量示例](ai-service/.env.example) 和 [AI 配置](ai-service/mj/common/settings.py) 核对 `AI_DATABASE_URL`、主备模型地址与密钥。两个服务的 `JWT_SECRET`、`JWT_ALGORITHM`、`INTERNAL_SERVICE_TOKEN` 需要匹配。`AI_SERVICE_URL` 指向 AI 服务的基础地址。仅在本地环境提供真实凭据。
 
-下列命令用于复现当前启动状态。Mock 和真实服务若都使用 8002，需先停止 Mock。先处理下文的导入问题，再尝试完整联调。
+Mock 和真实服务若都使用 8002，需先停止 Mock。两个服务都有 `mj` 包，运行时请选择 `ai-service` 自己的解释器。
 
 ```powershell
 Set-Location .\ai-service
@@ -208,14 +208,15 @@ if (-not (Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -D
 .\.venv\Scripts\python.exe -m mj.main
 ```
 
+也可在 PyCharm 中用 `ai-service/.venv/Scripts/python.exe` 直接运行 [mj/main.py](ai-service/mj/main.py)。启动后打开 [AI API 文档](http://127.0.0.1:8002/docs)，检查 `/openapi.json` 中同时包含 `/internal/v1/agent/runs` 和 `/api/v1/runs`，以区分真实服务与 Mock。接口文档可访问仅验证了启动与路由加载，模型推理仍需另测。
+
 ### 当前限制
 
 | 位置 | 当前证据 | 验收目标 |
 | --- | --- | --- |
-| [AI 数据库依赖](ai-service/mj/infrastructure/db.py) | 本地 Python 3.12 导入应用时，`AsyncGenerator[AsyncSession]` 缺少第二个类型参数。客服端也有同样写法 | 在声明支持的 Python 版本导入两个应用，检查 `AsyncGenerator[AsyncSession, None]` 等兼容写法 |
-| [历史裁剪](ai-service/mj/agent/harness/run/context.py) | 空历史已复现 `StopIteration`。裁剪后没有 `USER` 时，`next()` 也没有默认值 | 首轮请求只使用当前消息，历史为空或被全部裁掉都能运行 |
-| [Agent 执行器](ai-service/mj/agent/harness/run/executor.py) | `ainvoke()` 尚未等待，输入键为 `message`，后续读取 `messages`，函数缺少业务结果返回 | 校验输入状态、异步执行和返回格式，覆盖普通回答与转人工 |
-| [订单工具](ai-service/mj/agent/harness/tool/definitions.py) | 工具仍在开发，[Agent 工厂](ai-service/mj/agent/agent.py) 目前使用 `tools=[]` | 注册后用测试订单验证身份传递、工具结果和调用记录 |
+| [客服数据库依赖](customer-service/mj/infrastructure/db.py) | 客服端仍使用单参数 `AsyncGenerator[AsyncSession]`，在 Python 3.12 下有导入风险 | 用客服端解释器单独检查应用导入 |
+| [Agent 执行器](ai-service/mj/agent/harness/run/executor.py) | `ainvoke()` 尚未等待，输入键为 `message`，后续读取 `messages`。重试时构造的 `standard_messages` 没有用于下一次调用 | 验证普通回复、转人工和校验失败后重试 |
+| [订单工具](ai-service/mj/agent/harness/tool/definitions.py) | [Agent 工厂](ai-service/mj/agent/agent.py) 已加载[工具目录](ai-service/mj/agent/harness/tool/catalog.py) | 用测试订单验证身份传递、工具结果和调用记录 |
 | [工单历史](customer-service/mj/app/services/admin.py) | `get_handoff_messages()` 按工单 ID 过滤时缺少工单与会话的关联，可能混入其他会话消息 | 用两个用户的不同工单测试，每个工单只能读到所属会话的消息 |
 
 ## 验证清单
@@ -262,5 +263,6 @@ FROM agent_traces WHERE conversation_id = 'conv_demo' ORDER BY created_at;
 
 | 日期 | 变化 | 验证与下一步 |
 | --- | --- | --- |
+| 2026-12-23 | 工作区变更：修复 AI 服务直接运行时的包路径和 Python 3.12 下的异步生成器注解 | 脚本和模块两种方式均完成 Agent 初始化，`/docs` 与 `/openapi.json` 均返回 200。空历史可构建一条当前消息，真实推理待验证 |
 | 2026-12-21 | `267bb5b` 将两个服务整合到同一仓库，增加 AI 侧上下文、执行器和模型适配代码 | 进程内调用 Mock 的两个分支均返回 200。已复现 AI 服务导入及空历史异常，下一步验证首轮问答 |
 | 2026-12-15 | `02870db`、`da938f3`、`a7d8e54`、`c76768b` 涉及会话与工单行锁、WebSocket 鉴权失败关闭、Worker 异常退避和数据库回滚 | 已核对相关代码。并发接单、异常恢复仍需测试 |

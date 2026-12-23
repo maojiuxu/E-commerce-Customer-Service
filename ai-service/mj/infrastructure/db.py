@@ -19,7 +19,14 @@ engine = create_async_engine(url=get_settings().ai_database_url, echo=False)
 session_factory = async_sessionmaker(engine, expire_on_commit=False)
 
 # 3. 从session工厂中获取session
-async def get_async_session() -> AsyncGenerator[AsyncSession]:
+# async def get_async_session() -> AsyncGenerator[AsyncSession]:
+#     async  with session_factory() as session:
+#         try:
+#             yield session  # 执行业务方的逻辑
+#         except Exception as exc:
+#             logger.error(f"业务放出现了异常原因:{exc}")
+#             await session.rollback()
+async def get_async_session() -> AsyncGenerator[AsyncSession, None]:
     async  with session_factory() as session:
         try:
             yield session  # 执行业务方的逻辑

@@ -47,6 +47,9 @@ class SkillCatalog:
         """
         return "\n".join(f"{skill_code} {definition.description}" for skill_code, definition in self.code_to_definition.items())
 
+    def get_skill_definitions(self) -> list[SkillDefinition]:
+        return self.skills
+
 
 SKILL_CATALOG = SkillCatalog(
     skills=[

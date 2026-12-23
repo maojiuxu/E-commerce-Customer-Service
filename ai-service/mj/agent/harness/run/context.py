@@ -3,8 +3,10 @@ from dataclasses import dataclass
 from typing import Any, NotRequired
 
 from langchain.agents import AgentState
-from langchain_core.messages import BaseMessage, HumanMessage, AIMessage
+from langchain_core.messages import BaseMessage, HumanMessage, AIMessage, SystemMessage
 
+from mj.agent.harness.rule.skill import SKILL_CATALOG, SkillCode
+from mj.app.schemas import AgentRunPayload
 from mj.common.settings import get_settings
 
 
@@ -16,23 +18,35 @@ class RequestContext:
 class AgentRunState(AgentState):
     skill_code: NotRequired[str]
 
-def build_message_context(payload) -> list[BaseMessage]:
+def build_message_context(payload: AgentRunPayload, skill_code: SkillCode) -> list[BaseMessage]:
     """
     职责: 根据用户的载荷消息内容，标准为LangChain的消息对象列表
     :param payload:
     :return:
     """
 
+    final_messages: list[BaseMessage] = []
+
+    # 1、获取领域码对应的指导
+    if skill_code is not None:
+        skill_definition = SKILL_CATALOG.get_skill_definition(skill_code)
+        skill_guidance = "\n".join(
+            f"{index}. {guidance}" for index, guidance in enumerate(skill_definition.guidance, start=1)
+        )
+        final_messages.append(
+            SystemMessage(content=f"已加载技能 {skill_code}，请遵循以下指引：\n{skill_guidance}")
+        )
+
     # 1. 当前轮对应的历史消息
     history_messages: list[dict[str, Any]] = _build_history_messages(payload.history_messages)
 
-    final_messages: list[BaseMessage] = [
+    final_messages.extend([
         HumanMessage(content=_format_message(history_message))
         if history_message['role'] == "USER"
         else
         AIMessage(content=_format_message(history_message))
         for history_message in history_messages
-    ]
+    ])
 
     # 2. 当前轮次的消息
     message_content = _build_turn_messages(payload.current_messages)

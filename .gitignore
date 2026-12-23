@@ -99,3 +99,6 @@ uploads/
 
 /customer-service/.git
 /customer-service/.gitignore
+
+/frontend
+/frontend/

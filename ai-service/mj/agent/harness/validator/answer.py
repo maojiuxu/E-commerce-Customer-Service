@@ -17,7 +17,6 @@ RESOURCE_ID_RE = re.compile(
 # 提取金额和数量部分的数值
 NUMBER_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:元|块|件|台|套|笔|单)")
 
-
 # 提取状态用到的状态表
 STATUS_CODE_MAP = {
     "已支付": "paid",
@@ -53,7 +52,7 @@ def validate_answer(
     """
     unsupported_facts: list[str] = []
     # 1. 筛选工具记录的证据
-    evidence_number, evidence_str = _collect_evidences(success_bs_tool_calls)
+    evidence_str, evidence_number = _collect_evidences(success_bs_tool_calls)
 
     # 2. 从LLM回复文本中提取三类指标(编号/数值/状态)
 
@@ -64,13 +63,12 @@ def validate_answer(
             unsupported_facts.append(normalized_id)
 
     # 2.2 提取数值
-    for  raw_number in  set(re.findall(NUMBER_RE, text)):
-        if  float(raw_number) not in evidence_number:
+    for raw_number in set(re.findall(NUMBER_RE, text)):
+        if float(raw_number) not in evidence_number:
             unsupported_facts.append(raw_number)
 
-
     # 2.3 提取状态（订单状态6种、物流状态2种 售后单状态4种）
-    for  label,status_code in STATUS_CODE_MAP.items():
+    for label, status_code in STATUS_CODE_MAP.items():
         if (label in text or status_code in text) and status_code not in evidence_str:
             unsupported_facts.append(status_code)
 
@@ -80,8 +78,6 @@ def validate_answer(
         raise AgentValidatedError(
             f"回复中的业务事实缺少工具支持：{values}，请仅根据工具返回结果回答"
         )
-
-
 
 
 def _collect_evidences(success_bs_tool_calls: list[AgentToolCall]) -> tuple[set[str], set[float]]:

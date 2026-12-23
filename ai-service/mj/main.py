@@ -1,4 +1,11 @@
+import sys
+from pathlib import Path
+
 import uvicorn
+
+# 直接运行 mj/main.py 时，优先从 ai-service 加载 mj，避免导入同名的客服包。
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from mj.common.event_loop import run_async
 from mj.common.settings import get_settings
