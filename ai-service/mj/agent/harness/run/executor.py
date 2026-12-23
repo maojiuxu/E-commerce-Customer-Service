@@ -8,6 +8,8 @@ from langchain_core.messages import BaseMessage, AIMessage
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from mj.agent.harness.run.context import RequestContext, build_message_context
+from mj.agent.harness.validator.errors import AgentValidatedError
+from mj.agent.harness.validator.validator import Validator
 from mj.app.models.enums import AgentTraceStatus
 from mj.app.models.models import AgentTrace
 from mj.app.schemas import AgentRunPayload
@@ -24,6 +26,7 @@ class AgentExecutor:
     def __init__(self, session: AsyncSession, agent: Any):
         self._session = session
         self._agent = agent
+        self._validator = Validator(session)
         self._settings = get_settings()
 
     async def run_execute(self,
@@ -79,7 +82,7 @@ class AgentExecutor:
         # 3、返回推理结果
         return ai_result
 
-    def _execute_agent(self, payload, access_token, agent_trace) -> dict[str, Any]:
+    async def _execute_agent(self, payload, access_token, agent_trace) -> dict[str, Any]:
         """
         真正负责执行agent，完成推理
         :param payload:
@@ -105,6 +108,17 @@ class AgentExecutor:
 
             # 3、更新Agent使用模型的真实名字
             _update_model_name(agent_trace, state_result['messages'])
+
+            try:
+                await self._validator.validate(
+                    agent_out=state_result['structured_response'],
+                    trace_id=agent_trace.id,
+                    skill_code=state_result.get('skill_code')
+                )
+            except AgentValidatedError as exc:
+                # 纠错重试
+                pass
+
         finally:
             # 4、计算token用量以及更新
             input_tokens, output_tokens = _summary__tokens(usage_cb)

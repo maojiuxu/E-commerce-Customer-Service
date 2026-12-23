@@ -37,6 +37,14 @@ class ToolCatalog:
         """
         return self.tools
 
+    def get_tool_category(self, tool_name: str) -> ToolCategory:
+        """
+        根据工具名字获取工具类别
+        :param tool_name:
+        :return:
+        """
+        return self.name_to_category[tool_name]
+
 TOOL_CATALOG = ToolCatalog(
     tools=[(ToolCategory.BUISINESS, search_products),
            (ToolCategory.BUISINESS, get_product),
