@@ -1,5 +1,7 @@
 # 电商智能客服系统
 
+**双服务导读** · [架构、数据流与 8 张流程图](docs/architecture.md) · [按接口和方法定位源码](docs/methods.md)
+
 用户先说“想买台电脑”，又补充“预算五千”，等 AI 开始回答后改口“预算八千”。**系统怎样保留前两句话，又避免把五千元的推荐发给用户？** 这个例子贯穿两个服务，也适合作为第一次读代码的起点。
 
 [快速体验](#快速体验) · [跟踪一条消息](#跟踪一条消息) · [两个服务的接口约定](#两个服务的接口约定) · [运行与调试](#运行与调试) · [验证清单](#验证清单) · [开发记录](#开发记录)
@@ -215,7 +217,7 @@ if (-not (Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -D
 | 位置 | 当前证据 | 验收目标 |
 | --- | --- | --- |
 | [客服数据库依赖](customer-service/mj/infrastructure/db.py) | 客服端仍使用单参数 `AsyncGenerator[AsyncSession]`，在 Python 3.12 下有导入风险 | 用客服端解释器单独检查应用导入 |
-| [Agent 执行器](ai-service/mj/agent/harness/run/executor.py) | `ainvoke()` 尚未等待，输入键为 `message`，后续读取 `messages`。重试时构造的 `standard_messages` 没有用于下一次调用 | 验证普通回复、转人工和校验失败后重试 |
+| [Agent 执行器](ai-service/mj/agent/harness/run/executor.py) | 已使用 `await` 和 `messages`。校验失败后构造了 `standard_messages`，下一次仍传入 `standard_message` | 检查重试输入是否带上上轮消息与纠错原因 |
 | [订单工具](ai-service/mj/agent/harness/tool/definitions.py) | [Agent 工厂](ai-service/mj/agent/agent.py) 已加载[工具目录](ai-service/mj/agent/harness/tool/catalog.py) | 用测试订单验证身份传递、工具结果和调用记录 |
 | [工单历史](customer-service/mj/app/services/admin.py) | `get_handoff_messages()` 按工单 ID 过滤时缺少工单与会话的关联，可能混入其他会话消息 | 用两个用户的不同工单测试，每个工单只能读到所属会话的消息 |
 
