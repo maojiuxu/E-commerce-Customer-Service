@@ -291,7 +291,7 @@ class ChatService:
         }
 
     async def finish_turn(self,
-                          claimed_turn: Conversation,
+                          claimed_turn: ConversationTurn,
                           ai_result: dict[str,Any] | None,
                           error: Exception | None):
         """
