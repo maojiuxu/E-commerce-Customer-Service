@@ -105,7 +105,7 @@ class AgentExecutor:
 
             # 1、构建上下文
             # 1.1、构建消息上下文
-            standard_message: list[BaseMessage] = build_message_context(payload, skill_code)
+            standard_messages: list[BaseMessage] = build_message_context(payload, skill_code)
             # 1.2、构建请求上下文
             context = RequestContext(access_token=access_token, trace_id=agent_trace.id)
 
@@ -114,7 +114,7 @@ class AgentExecutor:
             for attempt in range(self._settings.agent_max_attempts):
                 # 2.1、推理开始
                 state_result: dict[str, Any] = await self._agent.ainvoke(
-                    {"messages": standard_message, "skill_code": skill_code},
+                    {"messages": standard_messages, "skill_code": skill_code},
                     context=context,
                     config={"callbacks": [usage_cb]}
                 )

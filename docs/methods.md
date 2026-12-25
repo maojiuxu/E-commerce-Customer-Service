@@ -205,7 +205,7 @@
 | --- | --- |
 | [`__init__`](../ai-service/mj/agent/harness/run/executor.py#L28) | 绑定请求会话、共享 Agent、设置与校验器 |
 | [`run_execute`](../ai-service/mj/agent/harness/run/executor.py#L34) | 先提交 RUNNING，再保存结果、耗时和完成或失败状态 |
-| [`_execute_agent`](../ai-service/mj/agent/harness/run/executor.py#L87) | 前检、构建上下文、调用 Agent、校验并按异常类型纠错 |
+| [`_execute_agent`](../ai-service/mj/agent/harness/run/executor.py#L87) | 前检、构建上下文并调用 Agent。校验失败且可重试时，沿用上轮消息和技能码，追加纠错提示后再次推理 |
 | [`_summary__tokens`](../ai-service/mj/agent/harness/run/executor.py#L151) | 累计回调中的输入输出用量 |
 | [`_update_model_name`](../ai-service/mj/agent/harness/run/executor.py#L159) | 倒序寻找最近 AIMessage 中的模型名 |
 

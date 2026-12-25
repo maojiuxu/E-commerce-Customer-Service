@@ -217,7 +217,7 @@ if (-not (Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -D
 | 位置 | 当前证据 | 验收目标 |
 | --- | --- | --- |
 | [客服数据库依赖](customer-service/mj/infrastructure/db.py) | 客服端仍使用单参数 `AsyncGenerator[AsyncSession]`，在 Python 3.12 下有导入风险 | 用客服端解释器单独检查应用导入 |
-| [Agent 执行器](ai-service/mj/agent/harness/run/executor.py) | 已使用 `await` 和 `messages`。校验失败后构造了 `standard_messages`，下一次仍传入 `standard_message` | 检查重试输入是否带上上轮消息与纠错原因 |
+| [Agent 执行器](ai-service/mj/agent/harness/run/executor.py) | 重试时通过 `standard_messages` 传入上轮消息和校验失败原因 | 用真实模型验证回复能否纠正，以及耗尽次数后的失败处理 |
 | [订单工具](ai-service/mj/agent/harness/tool/definitions.py) | [Agent 工厂](ai-service/mj/agent/agent.py) 已加载[工具目录](ai-service/mj/agent/harness/tool/catalog.py) | 用测试订单验证身份传递、工具结果和调用记录 |
 | [工单历史](customer-service/mj/app/services/admin.py) | `get_handoff_messages()` 按工单 ID 过滤时缺少工单与会话的关联，可能混入其他会话消息 | 用两个用户的不同工单测试，每个工单只能读到所属会话的消息 |
 

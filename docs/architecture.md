@@ -335,7 +335,7 @@ flowchart TD
 
 - **读校验**　[validate_answer](../ai-service/mj/agent/harness/validator/answer.py) 递归收集工具参数和结果中的字符串、数字，对照回答中的资源编号、带单位数值、状态词。参数本身也在证据集合里，命中编号不能独立证明订单存在。`check_output` 再把工具数据和回答交给 Jev，语义一致性低于 0.5 时要求纠错。只有知识工具记录时会提前返回，跳过这两层检查。
 - **动作校验**　[validate_page](../ai-service/mj/agent/harness/validator/action.py) 需要同一订单的成功 `get_order` 记录。取消和改址只允许 `paid / pending_shipment`，售后另允许 `shipped / completed`。[build_page](../ai-service/mj/agent/harness/rule/action.py) 使用服务端模板生成地址，例如 `/me/orders/ORDER_001/cancel`。订单列表不能代替详情证据。
-- **纠错边界**　`AGENT_MAX_ATTEMPTS` 默认 2，包含首次尝试。现有代码将反馈写入 `standard_messages`，下一次调用仍读取 `standard_message`。技能码可延续，但纠错提示未真正传入。一次轨迹内按 trace 汇总证据，可能包含多次尝试的记录。
+- **纠错边界**　`AGENT_MAX_ATTEMPTS` 默认 2，包含首次尝试。当校验抛出 `AgentValidatedError` 且仍有尝试机会时，执行器在上轮返回的消息后追加一条说明失败原因的 `HumanMessage`，将更新后的 `standard_messages` 和上轮技能码传给下一次 `ainvoke`。最后一次仍未通过时，执行器向外抛出异常。一次轨迹内按 trace 汇总证据，可能包含多次尝试的记录。
 
 ### 知识与运行管理
 
